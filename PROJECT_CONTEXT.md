@@ -11,10 +11,9 @@ The current app lets a user:
 - Browse a mock file list.
 - Drag files into a file-card registration area.
 - Remove registered file cards.
-- Drag files into the body editor as non-editable file blocks.
-- Write rich HTML content with a Notion-style block editor.
-- Insert images into the body editor.
-- Use several Notion-like markdown shortcuts while typing.
+- Drag files into the body editor as BlockNote `file` blocks.
+- Write content in a BlockNote editor.
+- Use BlockNote's built-in block editing UI and slash-style editing experience.
 
 ## Tech Stack
 
@@ -25,6 +24,13 @@ The current app lets a user:
 - Radix UI primitives
 - `@dnd-kit/core` for drag and drop
 - `lucide-react` for icons
+- BlockNote:
+  - `@blocknote/core`
+  - `@blocknote/react`
+  - `@blocknote/mantine`
+  - `@mantine/core`
+  - `@mantine/hooks`
+  - `@mantine/utils`
 
 Important commands:
 
@@ -44,29 +50,34 @@ Main app:
   - Holds app-level state and drag/drop orchestration.
   - Filters mock files.
   - Adds files to the card registration area.
-  - Inserts dragged files into the rich body editor as HTML file blocks.
+  - Sends dragged files to the BlockNote editor as file insert requests.
+  - Stores the current BlockNote document snapshot in `editorDocument`.
 
 Editor:
 
 - `src/components/editor/DroppableEditor.jsx`
   - Owns the two drop zones:
     - file-card zone: registered cards
-    - editor zone: rich HTML body editor
-  - Passes body HTML into `RichHtmlEditor`.
+    - editor zone: BlockNote body editor
+  - Passes file insert requests and document change events to `BlockEditor`.
+
+- `src/components/editor/BlockEditor.jsx`
+  - Implemented with the BlockNote editor library.
+  - Uses `useCreateBlockNote` from `@blocknote/react`.
+  - Renders `BlockNoteView` from `@blocknote/mantine`.
+  - Imports BlockNote/Mantine editor styles directly.
+  - Receives file insert requests from `App.jsx` and inserts BlockNote `file` blocks.
+  - Has this top-of-file comment:
+
+```js
+// Implemented with the BlockNote editor library.
+```
+
+Removed editor implementation:
 
 - `src/components/editor/RichHtmlEditor.jsx`
-  - `contentEditable`-based HTML editor.
-  - Supports toolbar buttons for:
-    - H1, H2, H3
-    - bold, italic
-    - bulleted list, numbered list
-    - todo checkbox
-    - quote
-    - divider
-    - image insert
-  - Supports image paste/drop.
-  - Handles Notion-like shortcuts.
-  - Handles deleting non-editable file cards with `Backspace`/`Delete`.
+  - Removed and replaced by `BlockEditor.jsx`.
+  - Do not reintroduce manual `contentEditable` editor logic unless explicitly requested.
 
 File components:
 
@@ -115,70 +126,24 @@ Registered cards can be removed via the `X` button in `DroppedFileCard`.
 
 ### Dragging Into Body Editor
 
-Dragging a file onto `editor-textarea` appends an HTML file block into `content`.
+Dragging a file onto `editor-textarea` creates a file insert request in `App.jsx`.
 
-The inserted file block:
+`BlockEditor.jsx` consumes that request and inserts:
 
-- Is an `<article>`.
-- Has `contenteditable="false"`.
-- Has `data-notion-block="file"`.
-- Has `data-file-id`.
-- Uses `width: 25%`.
-- Uses border color `#94a3b8`.
-- Is followed by `<p><br></p>` so the cursor can move under the card.
+- A BlockNote `file` block.
+- A following empty paragraph block.
 
-The file block content is intentionally non-editable.
+After insertion, the cursor is moved to the following paragraph.
 
-### Rich Editor
+### BlockNote Editor
 
-The body editor stores HTML in React state as `content`.
+The body editor is BlockNote-based.
 
-`RichHtmlEditor` syncs external `html` into the contenteditable element and moves the caret to the end after external inserts.
+`App.jsx` stores the current BlockNote document snapshot in `editorDocument`.
 
-Images are inserted as:
+The floating `작성하기` button currently displays `editorDocument.length`.
 
-```html
-<figure>
-  <img ... />
-</figure>
-<p><br></p>
-```
-
-### Deleting File Blocks
-
-Inside the rich editor:
-
-- Pressing `Backspace` directly after an inserted file block deletes that file block.
-- Pressing `Delete` directly before an inserted file block deletes that file block.
-
-This logic is implemented in `RichHtmlEditor.jsx` via DOM range inspection.
-
-### Notion-like Shortcuts
-
-Shortcuts are triggered on `input` inside the rich editor.
-
-Currently supported:
-
-- `# ` -> empty H1 block
-- `#Title` -> H1 containing `Title`
-- `## ` -> empty H2 block
-- `##Title` -> H2 containing `Title`
-- `### ` -> empty H3 block
-- `###Title` -> H3 containing `Title`
-- `---` -> divider
-- `- ` -> bulleted list
-- `1. ` -> numbered list
-- `> ` -> quote
-- `[ ] ` or `[] ` -> todo checkbox
-
-Important implementation note:
-
-The shortcut code handles two browser DOM cases:
-
-- text inside a normal block node, such as `<p>`.
-- text directly under the editor root, which happens when typing into an empty `contentEditable`.
-
-This fix was added because shortcuts appeared not to work when the editor was initially empty.
+The previous custom `contentEditable` implementation was removed.
 
 ## Validation Status
 
@@ -191,9 +156,16 @@ npm.cmd run build
 
 Build output was successful with Vite.
 
+Known build note:
+
+- BlockNote increases bundle size.
+- Vite reports chunk size warnings after BlockNote was added.
+- This is not a build failure.
+- Consider lazy loading/code splitting if bundle size becomes a concern.
+
 ## Browser Testing Note
 
-An attempt was made to use the Codex in-app browser, but the Node REPL browser runtime could not start because the available Node version was too old:
+An earlier attempt to use the Codex in-app browser failed because the Node REPL browser runtime could not start:
 
 ```text
 Node runtime too old for node_repl: found v22.13.1, requires >= v22.22.0
@@ -207,30 +179,34 @@ At the time this context was written, the project had uncommitted changes.
 
 Known modified/added areas:
 
-- `index.html`
+- `PROJECT_CONTEXT.md`
+- `package.json`
+- `package-lock.json`
 - `src/App.jsx`
 - `src/components/editor/`
 - `src/components/files/`
 - `src/components/ui/`
 - `src/data/`
 
+Known deleted/replaced file:
+
+- `src/components/editor/RichHtmlEditor.jsx`
+
 Do not assume these changes have been committed.
 
 ## Design Direction
 
-The app is evolving toward a Notion-like block editor:
+The app is now using BlockNote for the Notion-like editor:
 
 - Keep `App.jsx` focused on state orchestration.
 - Keep editor behavior in `src/components/editor`.
 - Keep file/card behavior in `src/components/files`.
-- Prefer block metadata like `data-notion-block` for export or serialization later.
 - Avoid putting new feature logic back into one large `App.jsx`.
+- Prefer BlockNote APIs for editor changes instead of manual DOM/contenteditable logic.
 
 ## Likely Next Improvements
 
-- Add visual slash command menu (`/heading`, `/todo`, `/image`, etc.).
-- Add an HTML preview/export panel.
-- Normalize/sanitize editor HTML before saving.
-- Replace `document.execCommand` with a dedicated editor library if the feature surface grows.
-- Add automated editor tests for shortcut transformations.
+- Add a custom BlockNote schema/block for richer project file cards if the built-in `file` block is not enough.
+- Add save/export flow based on `editor.document`.
+- Add lazy loading/code splitting for BlockNote if bundle size becomes a concern.
 - Add manual browser QA once the browser runtime or local testing environment is available.

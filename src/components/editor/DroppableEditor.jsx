@@ -1,15 +1,15 @@
 import { useDroppable } from "@dnd-kit/core";
 
-import { RichHtmlEditor } from "@/components/editor/RichHtmlEditor";
+import { BlockEditor } from "@/components/editor/BlockEditor";
 import { DroppedFileCard } from "@/components/files/DroppedFileCard";
 import { Separator } from "@/components/ui/separator";
 
 export function DroppableEditor({
   isOverCardZone,
-  isOverTextarea,
+  isOverEditor,
   droppedFiles,
-  content,
-  onContentChange,
+  fileInsertRequest,
+  onEditorChange,
   onRemoveFile,
 }) {
   const { setNodeRef: setCardZoneRef } = useDroppable({
@@ -61,7 +61,7 @@ export function DroppableEditor({
       <div
         ref={setEditorDropRef}
         className={`rounded-2xl border-2 border-dashed p-2 transition ${
-          isOverTextarea
+          isOverEditor
             ? "border-emerald-400 bg-emerald-50"
             : "border-slate-200 bg-white"
         }`}
@@ -69,14 +69,13 @@ export function DroppableEditor({
         <div className="px-2 pb-2">
           <h3 className="text-sm font-semibold text-slate-900">본문 작성</h3>
           <p className="mt-1 text-xs text-slate-500">
-            텍스트, 이미지, 드래그한 파일을 HTML 콘텐츠로 작성합니다.
+            BlockNote 기반 에디터로 텍스트, 이미지, 파일 블록을 작성합니다.
           </p>
         </div>
 
-        <RichHtmlEditor
-          html={content}
-          onChange={onContentChange}
-          placeholder="여기에 Notion에 들어갈 내용을 작성하세요."
+        <BlockEditor
+          fileInsertRequest={fileInsertRequest}
+          onChange={onEditorChange}
         />
       </div>
     </div>

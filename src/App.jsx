@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -16,11 +16,13 @@ import { mockFiles } from "@/data/mockFiles";
 export default function App() {
   const [selectedFileId, setSelectedFileId] = useState(mockFiles[0].id);
   const [search, setSearch] = useState("");
-  const [content, setContent] = useState("");
+  const [editorDocument, setEditorDocument] = useState([]);
   const [droppedFiles, setDroppedFiles] = useState([]);
   const [activeFile, setActiveFile] = useState(null);
+  const [fileInsertRequest, setFileInsertRequest] = useState(null);
   const [isOverCardZone, setIsOverCardZone] = useState(false);
-  const [isOverTextarea, setIsOverTextarea] = useState(false);
+  const [isOverEditor, setIsOverEditor] = useState(false);
+  const fileInsertRequestIdRef = useRef(0);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -49,7 +51,7 @@ export default function App() {
     const overId = event.over?.id;
 
     setIsOverCardZone(overId === "editor-dropzone");
-    setIsOverTextarea(overId === "editor-textarea");
+    setIsOverEditor(overId === "editor-textarea");
   };
 
   const handleDragEnd = (event) => {
@@ -65,10 +67,10 @@ export default function App() {
     }
 
     if (draggedFile && overId === "editor-textarea") {
-      setContent((prev) => {
-        const fileHtml = createFileEmbedHtml(draggedFile);
-        const prefix = prev.trim() ? `${prev}<p><br></p>` : "";
-        return `${prefix}${fileHtml}`;
+      fileInsertRequestIdRef.current += 1;
+      setFileInsertRequest({
+        id: fileInsertRequestIdRef.current,
+        file: draggedFile,
       });
     }
 
@@ -82,7 +84,7 @@ export default function App() {
   const resetDragState = () => {
     setActiveFile(null);
     setIsOverCardZone(false);
-    setIsOverTextarea(false);
+    setIsOverEditor(false);
   };
 
   return (
@@ -106,16 +108,16 @@ export default function App() {
           <div className="relative flex h-full flex-col">
             <DroppableEditor
               isOverCardZone={isOverCardZone}
-              isOverTextarea={isOverTextarea}
+              isOverEditor={isOverEditor}
               droppedFiles={droppedFiles}
-              content={content}
-              onContentChange={setContent}
+              fileInsertRequest={fileInsertRequest}
+              onEditorChange={setEditorDocument}
               onRemoveFile={handleRemoveDroppedFile}
             />
 
             <div className="pointer-events-none absolute bottom-5 right-5">
               <Button className="pointer-events-auto rounded-xl bg-blue-600 px-6 py-6 text-base shadow-md hover:bg-blue-700">
-                작성하기
+                작성하기 ({editorDocument.length})
               </Button>
             </div>
           </div>
@@ -127,27 +129,4 @@ export default function App() {
       </DndContext>
     </div>
   );
-}
-
-function createFileEmbedHtml(file) {
-  return `
-    <article contenteditable="false" data-notion-block="file" data-file-id="${escapeHtml(file.id)}" style="width: 25%; max-width: 100%; border: 1px solid #94a3b8; border-radius: 12px; padding: 12px; margin: 8px 0; background: #ffffff;">
-      <strong>${escapeHtml(file.name)}</strong>
-      <div style="margin-top: 4px; color: #64748b; font-size: 13px;">${escapeHtml(file.type)}</div>
-      <div style="margin-top: 8px; font-size: 13px;">
-        <span style="color: #16a34a; font-weight: 600;">+${file.added}</span>
-        <span style="color: #ef4444; font-weight: 600; margin-left: 8px;">-${file.removed}</span>
-      </div>
-    </article>
-    <p><br></p>
-  `;
-}
-
-function escapeHtml(value) {
-  return String(value)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
 }
