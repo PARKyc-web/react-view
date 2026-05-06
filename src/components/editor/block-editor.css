@@ -1,0 +1,69 @@
+.bn-block-content[data-content-type="codeBlock"] {
+  background-color: #f4f4f4;
+  color: #111827;
+}
+
+.bn-block-content[data-content-type="codeBlock"] > div > select {
+  color: #111827;
+}
+
+.block-editor-shell .bn-container,
+.block-editor-shell .bn-editor {
+  height: 100%;
+  min-height: 0;
+}
+
+.block-editor-shell .bn-editor {
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+.bn-block-content[data-content-type="fileSummary"] {
+  background-color: #f4f4f4;
+  border-radius: 6px;
+  color: #111827;
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  width: fit-content;
+}
+
+.file-summary-block {
+  padding: 15px 40px 15px 15px;
+  font-family:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+    "Courier New", monospace;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.file-summary-name {
+  font-weight: 600;
+}
+
+.file-summary-path {
+  color: #4b5563;
+  padding-left: 1.6em;
+}
+
+.file-summary-meta {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+  padding-left: 1.6em;
+}
+
+.file-summary-added {
+  color: #16a34a;
+  font-weight: 600;
+}
+
+.file-summary-removed {
+  color: #dc2626;
+  font-weight: 600;
+}
+
+.file-summary-status {
+  color: #4b5563;
+}

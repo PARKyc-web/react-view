@@ -1,19 +1,20 @@
 # Project Context
 
-Last updated: 2026-04-30
+Last updated: 2026-05-06
 
-## Project Summary
+## Snapshot
 
-This is a Vite + React project for a Notion-like writing interface.
+This is a Vite + React app for a Notion-like writing workflow.
 
-The current app lets a user:
+The app currently has:
 
-- Browse a mock file list.
-- Drag files into a file-card registration area.
-- Remove registered file cards.
-- Drag files into the body editor as BlockNote `file` blocks.
-- Write content in a BlockNote editor.
-- Use BlockNote's built-in block editing UI and slash-style editing experience.
+- A searchable mock file list on the left.
+- Drag-and-drop using `@dnd-kit/core`.
+- A file-card registration drop zone.
+- A BlockNote editor drop zone.
+- Registered file cards with remove buttons.
+- Drag preview cards.
+- BlockNote code block insertion when dragging a file into the editor.
 
 ## Tech Stack
 
@@ -22,17 +23,18 @@ The current app lets a user:
 - Tailwind CSS 4
 - shadcn/radix-nova style UI components
 - Radix UI primitives
-- `@dnd-kit/core` for drag and drop
-- `lucide-react` for icons
+- `@dnd-kit/core`
+- `lucide-react`
 - BlockNote:
   - `@blocknote/core`
   - `@blocknote/react`
   - `@blocknote/mantine`
+- Mantine support packages:
   - `@mantine/core`
   - `@mantine/hooks`
   - `@mantine/utils`
 
-Important commands:
+Useful commands on this Windows/PowerShell setup:
 
 ```bash
 npm.cmd run dev
@@ -40,173 +42,316 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-On this Windows/PowerShell setup, `npm run ...` can fail because `npm.ps1` is blocked by execution policy. Use `npm.cmd run ...`.
+Use `npm.cmd`, not `npm`, because `npm.ps1` can be blocked by PowerShell execution policy.
 
-## Current File Structure
+## Current Git/Workspace State
 
-Main app:
+At the time this document was written, the working tree had uncommitted changes:
 
-- `src/App.jsx`
-  - Holds app-level state and drag/drop orchestration.
-  - Filters mock files.
-  - Adds files to the card registration area.
-  - Sends dragged files to the BlockNote editor as file insert requests.
-  - Stores the current BlockNote document snapshot in `editorDocument`.
+- `PROJECT_CONTEXT.md` modified.
+- `src/components/editor/BlockEditor.jsx` modified.
+- `src/components/editor/block-editor.css` untracked/new.
 
-Editor:
+Earlier work in this repository also introduced BlockNote dependencies and editor/file component structure. Do not assume anything is committed.
 
-- `src/components/editor/DroppableEditor.jsx`
-  - Owns the two drop zones:
-    - file-card zone: registered cards
-    - editor zone: BlockNote body editor
-  - Passes file insert requests and document change events to `BlockEditor`.
+## Main Flow
 
-- `src/components/editor/BlockEditor.jsx`
-  - Implemented with the BlockNote editor library.
-  - Uses `useCreateBlockNote` from `@blocknote/react`.
-  - Renders `BlockNoteView` from `@blocknote/mantine`.
-  - Imports BlockNote/Mantine editor styles directly.
-  - Receives file insert requests from `App.jsx` and inserts BlockNote `file` blocks.
-  - Has this top-of-file comment:
+### `src/App.jsx`
+
+Top-level orchestration component.
+
+State:
+
+- `selectedFileId`
+- `search`
+- `editorDocument`
+- `droppedFiles`
+- `activeFile`
+- `fileInsertRequest`
+- `isOverCardZone`
+- `isOverEditor`
+
+Important behavior:
+
+- Filters `mockFiles` by `search`.
+- Uses `DndContext` with `PointerSensor`.
+- Dragging a file over:
+  - `editor-dropzone` highlights the file-card area.
+  - `editor-textarea` highlights the editor area.
+- Dropping on `editor-dropzone` adds the file to `droppedFiles`, with duplicate prevention by `file.id`.
+- Dropping on `editor-textarea` increments `fileInsertRequestIdRef` and sets:
+
+```js
+{
+  id: fileInsertRequestIdRef.current,
+  file: draggedFile
+}
+```
+
+This request is consumed by `BlockEditor`.
+
+The floating button currently displays:
+
+```jsx
+작성하기 ({editorDocument.length})
+```
+
+PowerShell may display Korean text as mojibake, but Node UTF-8 checks showed the files are stored correctly.
+
+## Editor Components
+
+### `src/components/editor/DroppableEditor.jsx`
+
+Owns the two drop zones:
+
+- `editor-dropzone`: file card registration area.
+- `editor-textarea`: BlockNote editor area.
+
+Props:
+
+- `isOverCardZone`
+- `isOverEditor`
+- `droppedFiles`
+- `fileInsertRequest`
+- `onEditorChange`
+- `onRemoveFile`
+
+It renders:
+
+- Registered file cards using `DroppedFileCard`.
+- The BlockNote editor through `BlockEditor`.
+
+### `src/components/editor/BlockEditor.jsx`
+
+Implemented with BlockNote.
+
+Top comment:
 
 ```js
 // Implemented with the BlockNote editor library.
 ```
 
-Removed editor implementation:
+Imports:
 
-- `src/components/editor/RichHtmlEditor.jsx`
-  - Removed and replaced by `BlockEditor.jsx`.
-  - Do not reintroduce manual `contentEditable` editor logic unless explicitly requested.
+- `@blocknote/core/fonts/inter.css`
+- `useCreateBlockNote` from `@blocknote/react`
+- `BlockNoteView` from `@blocknote/mantine`
+- `@blocknote/mantine/style.css`
+- local override: `@/components/editor/block-editor.css`
 
-File components:
+Initial content:
 
-- `src/components/files/FileListPanel.jsx`
-  - Left-side file list and search input.
+```js
+[
+  {
+    type: "paragraph",
+  },
+]
+```
 
-- `src/components/files/DraggableFileItem.jsx`
-  - Draggable file row using `useDraggable`.
+When `fileInsertRequest` changes, it inserts two blocks after the current block:
 
-- `src/components/files/FileCardContent.jsx`
-  - Shared file card content UI.
+1. A BlockNote `codeBlock`.
+2. A following empty `paragraph`.
 
-- `src/components/files/DroppedFileCard.jsx`
-  - Registered file-card area item.
-  - Includes an `X` remove button.
+The inserted code block content is:
 
-- `src/components/files/DragPreviewCard.jsx`
-  - Drag overlay preview.
+```text
+FileName FileName
++added / -removed
+```
 
-Data:
+Example:
 
-- `src/data/mockFiles.js`
-  - Mock files used by the UI.
+```text
+feature-login.md feature-login.md
++7 / -2
+```
 
-UI primitives:
+After insertion:
 
-- `src/components/ui/button.jsx`
-- `src/components/ui/badge.jsx`
-- `src/components/ui/card.jsx`
-- `src/components/ui/input.jsx`
-- `src/components/ui/scroll-area.jsx`
-- `src/components/ui/separator.jsx`
-- `src/components/ui/textarea.jsx`
+- The editor is focused.
+- The cursor moves to the empty paragraph after the code block.
+- `onChange(editor.document)` is called.
 
-Note: `button.jsx` and `badge.jsx` export only their components, not variant helpers, because the current ESLint Fast Refresh rule complains when a file exports non-components.
+### `src/components/editor/block-editor.css`
 
-## Important Behaviors
+Local BlockNote CSS override.
 
-### Dragging Into File Card Area
+Currently overrides code block styling:
 
-Dragging a file onto `editor-dropzone` adds it to `droppedFiles`.
+```css
+.bn-block-content[data-content-type="codeBlock"] {
+  background-color: #f4f4f4;
+  color: #111827;
+}
 
-Duplicate file registration is prevented by checking `file.id`.
+.bn-block-content[data-content-type="codeBlock"] > div > select {
+  color: #111827;
+}
+```
 
-Registered cards can be removed via the `X` button in `DroppedFileCard`.
+This exists because BlockNote's default code block is black. The desired code block background is `#f4f4f4`.
 
-### Dragging Into Body Editor
+## File Components
 
-Dragging a file onto `editor-textarea` creates a file insert request in `App.jsx`.
+### `src/components/files/FileListPanel.jsx`
 
-`BlockEditor.jsx` consumes that request and inserts:
+Left-side file list card.
 
-- A BlockNote `file` block.
-- A following empty paragraph block.
+Uses:
 
-After insertion, the cursor is moved to the following paragraph.
+- `FolderOpen`
+- `Search`
+- `Input`
+- `ScrollArea`
+- `DraggableFileItem`
 
-### BlockNote Editor
+Receives filtered file list and search handlers from `App.jsx`.
 
-The body editor is BlockNote-based.
+### `src/components/files/DraggableFileItem.jsx`
 
-`App.jsx` stores the current BlockNote document snapshot in `editorDocument`.
+Wraps each file row with `useDraggable`.
 
-The floating `작성하기` button currently displays `editorDocument.length`.
+Draggable ID:
 
-The previous custom `contentEditable` implementation was removed.
+```js
+`file-${file.id}`
+```
+
+Drag data:
+
+```js
+{
+  type: "file",
+  file,
+}
+```
+
+### `src/components/files/FileCardContent.jsx`
+
+Shared visual content for file cards.
+
+Displays:
+
+- File icon.
+- File name.
+- Added count in green.
+- Removed count in red.
+- File type.
+
+### `src/components/files/DroppedFileCard.jsx`
+
+Registered file card shown in the file-card drop zone.
+
+Includes:
+
+- `FileCardContent`
+- `X` remove button
+- `aria-label={`${file.name} 삭제`}`
+
+### `src/components/files/DragPreviewCard.jsx`
+
+Drag overlay preview for active dragged file.
+
+## Data
+
+### `src/data/mockFiles.js`
+
+Current mock data:
+
+```js
+[
+  { id: "1", name: "feature-login.md", type: "Markdown", added: 7, removed: 2 },
+  { id: "2", name: "api-user-spec.txt", type: "Text", added: 3, removed: 0 },
+  { id: "3", name: "notion-summary-draft.md", type: "Markdown", added: 12, removed: 5 },
+  { id: "4", name: "devlog-2026-04-17.md", type: "Markdown", added: 1, removed: 1 },
+]
+```
+
+## Styling
+
+### `src/App.css`
+
+Main Tailwind/shadcn CSS entry.
+
+Imports:
+
+- `tailwindcss`
+- `tw-animate-css`
+- `shadcn/tailwind.css`
+- `@fontsource-variable/geist`
+
+Defines shadcn CSS variables and base layer.
+
+### `src/index.css`
+
+Older template-style CSS remains in the project but is not currently imported.
+
+`src/main.jsx` imports `./App.css` and comments out `./index.css`.
+
+## UI Primitives
+
+Located in `src/components/ui`.
+
+Current UI files:
+
+- `badge.jsx`
+- `button.jsx`
+- `card.jsx`
+- `input.jsx`
+- `scroll-area.jsx`
+- `separator.jsx`
+- `textarea.jsx`
+
+Important note:
+
+- `button.jsx` exports only `Button`.
+- `badge.jsx` exports only `Badge`.
+- Variant helper exports were removed earlier because the current ESLint Fast Refresh rule complains when files export non-components.
 
 ## Validation Status
 
-The latest checks passed:
+Latest validation run passed:
 
 ```bash
 npm.cmd run lint
 npm.cmd run build
 ```
 
-Build output was successful with Vite.
+Build note:
 
-Known build note:
-
-- BlockNote increases bundle size.
-- Vite reports chunk size warnings after BlockNote was added.
-- This is not a build failure.
-- Consider lazy loading/code splitting if bundle size becomes a concern.
+- Build succeeds.
+- Vite reports chunk size warnings due to BlockNote/Mantine bundle size.
+- This warning is expected for now.
+- Consider lazy loading/code splitting if bundle size becomes important.
 
 ## Browser Testing Note
 
-An earlier attempt to use the Codex in-app browser failed because the Node REPL browser runtime could not start:
+Previous in-app browser automation failed because the Node REPL browser runtime required a newer Node version:
 
 ```text
 Node runtime too old for node_repl: found v22.13.1, requires >= v22.22.0
 ```
 
-Because of that, browser automation could not be used from this environment. Manual browser testing should be done by opening the running Vite server and refreshing the page.
-
-## Current Git Working Tree Notes
-
-At the time this context was written, the project had uncommitted changes.
-
-Known modified/added areas:
-
-- `PROJECT_CONTEXT.md`
-- `package.json`
-- `package-lock.json`
-- `src/App.jsx`
-- `src/components/editor/`
-- `src/components/files/`
-- `src/components/ui/`
-- `src/data/`
-
-Known deleted/replaced file:
-
-- `src/components/editor/RichHtmlEditor.jsx`
-
-Do not assume these changes have been committed.
+Manual browser testing is preferred unless the local browser runtime is upgraded.
 
 ## Design Direction
 
-The app is now using BlockNote for the Notion-like editor:
+Keep the code organized by responsibility:
 
-- Keep `App.jsx` focused on state orchestration.
-- Keep editor behavior in `src/components/editor`.
-- Keep file/card behavior in `src/components/files`.
-- Avoid putting new feature logic back into one large `App.jsx`.
-- Prefer BlockNote APIs for editor changes instead of manual DOM/contenteditable logic.
+- `App.jsx`: state and drag/drop orchestration.
+- `src/components/editor`: BlockNote/editor behavior.
+- `src/components/files`: file list, draggable items, cards, drag preview.
+- `src/components/ui`: reusable shadcn-style primitives.
+- `src/data`: mock data.
+
+Prefer BlockNote APIs for editor behavior. Avoid returning to custom manual `contentEditable` logic unless explicitly requested.
 
 ## Likely Next Improvements
 
-- Add a custom BlockNote schema/block for richer project file cards if the built-in `file` block is not enough.
-- Add save/export flow based on `editor.document`.
-- Add lazy loading/code splitting for BlockNote if bundle size becomes a concern.
-- Add manual browser QA once the browser runtime or local testing environment is available.
+- Add a custom BlockNote block for the dragged file summary instead of using `codeBlock`.
+- Add export/save flow based on `editor.document`.
+- Add visual polish for code block summaries.
+- Add lazy loading/code splitting for BlockNote.
+- Add browser/manual QA steps once local browser testing works.
